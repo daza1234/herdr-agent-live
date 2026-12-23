@@ -14,7 +14,7 @@ if (opt.help) {
   console.log(`node install.mjs [options]
   --layout <name>  layout that shows the panel (default: agent-live)
   --from <name>    layout to copy when that one doesn't exist yet (default: main)
-  --lang en|id     panel language (default: the system's)`);
+  --lang en|id     panel language (default: en)`);
   process.exit(0);
 }
 
@@ -30,11 +30,20 @@ if (isNew && !fs.existsSync(file(opt.from))) fail(`Layout not found: ${opt.from}
 const layout = JSON.parse(fs.readFileSync(file(isNew ? opt.from : opt.layout), "utf8"));
 const find = (n, id) => (n.id === id ? n : (n.children ?? []).map((c) => find(c, id)).find(Boolean));
 
-// The panel goes to the right of the terminals. Everything else stays as it was.
-if (!find(layout, "agent-live")) {
+if (opt.lang && !["en", "id"].includes(opt.lang)) fail("--lang is en or id.");
+
+// The panel shares one column with Files and Changes, to the right of the terminals, so that
+// opening both leaves the terminals as wide as opening one. Everything else stays as it was.
+if (!find(layout, "agent-live-column")) {
   const sheet = find(layout, "sheet");
   if (!sheet?.children) fail(`Layout "${opt.layout}" has no "sheet" row. Add the block by hand (see README.md).`);
-  sheet.children.push({ id: "agent-live", type: "block", size: { px: 360 }, min: 36, max: 1000, content: { mod: "agent-live" } });
+  const take = (id) => { const i = sheet.children.findIndex((c) => c.id === id); return i < 0 ? null : sheet.children.splice(i, 1)[0]; };
+  const panel = take("panel"), old = take("agent-live"); // version 1.0.0 had a column of its own
+  const live = { id: "agent-live", type: "block", size: { weight: 3 }, min: 32, content: old?.content ?? { mod: "agent-live" } };
+  const above = panel && { ...panel, size: { weight: 2 }, min: 120 };
+  if (above) delete above.max;
+  sheet.children.push({ id: "agent-live-column", type: "column", size: { px: 360 }, min: 36, max: 900,
+    divider: { width: 1, color: "border" }, children: above ? [above, live] : [live] });
 }
 if (opt.lang) find(layout, "agent-live").content.props = { ...find(layout, "agent-live").content.props, lang: opt.lang };
 

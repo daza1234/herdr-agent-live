@@ -108,15 +108,23 @@ test("coloring never changes the text", () => {
 test("the installer adds one block and keeps the source layout", (t) => {
   const app = temp(t), dir = path.join(app, "layouts");
   fs.mkdirSync(dir);
-  const main = JSON.stringify({ id: "root", children: [{ id: "sheet", type: "row", children: [{ id: "main" }] }] });
+  const main = JSON.stringify({ id: "root", children: [{ id: "sheet", type: "row", children: [{ id: "main" }, { id: "panel", size: { px: 368 }, min: 280, max: 900, hidden: true }] }] });
   fs.writeFileSync(path.join(dir, "main.json"), main);
   const go = (...a) => spawnSync(process.execPath, [path.join(root, "install.mjs"), ...a], { env: { ...process.env, HERDR_APP_HOME: app }, encoding: "utf8" });
   assert.equal(go("--lang", "id").status, 0);
   assert.equal(go().status, 0);
   const made = JSON.parse(fs.readFileSync(path.join(dir, "agent-live.json"), "utf8"));
-  assert.deepEqual(made.children[0].children.map((c) => c.id), ["main", "agent-live"]);
-  assert.equal(made.children[0].children[1].content.props.lang, "id");
+  assert.deepEqual(made.children[0].children.map((c) => c.id), ["main", "agent-live-column"]);
+  const [panel, live] = made.children[0].children[1].children;
+  assert.deepEqual([panel.id, panel.hidden, panel.max, live.id, live.content.props.lang], ["panel", true, undefined, "agent-live", "id"]);
   assert.equal(fs.readFileSync(path.join(dir, "main.json"), "utf8"), main);
   assert.ok(fs.existsSync(path.join(app, "mods/agent-live/collect.mjs")));
   assert.equal(go("--layout", "main").status, 1);
+  assert.equal(go("--lang", "xx").status, 1);
+
+  // A layout from 1.0.0, where the panel had a column of its own
+  fs.writeFileSync(path.join(dir, "old.json"), JSON.stringify({ id: "root", children: [{ id: "sheet", children: [{ id: "main" }, { id: "panel" }, { id: "agent-live", content: { mod: "agent-live", props: { lang: "id" } } }] }] }));
+  assert.equal(go("--layout", "old", "--lang", "en").status, 0);
+  const old = JSON.parse(fs.readFileSync(path.join(dir, "old.json"), "utf8")).children[0].children;
+  assert.deepEqual([old.map((c) => c.id), old[1].children.map((c) => c.id), old[1].children[1].content.props.lang], [["main", "agent-live-column"], ["panel", "agent-live"], "en"]);
 });

@@ -11,7 +11,8 @@ A panel to the right of the terminals that types out the code, edits and command
 - A line with the current action ("Writing cart.js"), its verb in `ansi2` (write), `ansi3` (edit), `ansi1` (delete), `ansi5` (run) or `ansi6` (tool).
 - The code: 12 px in the terminal font, 18 px rows, line numbers, simple syntax colors, and an `accent` block cursor while typing. Edits show `+` and `-` instead of numbers.
 - The last six activities, newest first.
-- Folded: a 36 px strip with the dot and the agents' icons.
+- Folded: a 32 px line below Files or Changes when one is open, else a 36 px strip at the edge with the dot and the agents' icons.
+- The last activities shrink to three or two when the panel is short.
 
 ## How it behaves
 
@@ -23,8 +24,8 @@ A panel to the right of the terminals that types out the code, edits and command
 
 ## Built from
 
-- A block with id `agent-live`, last in the `sheet` row of a copy of the `main` layout. Props: `lang` (`en` or `id`) and `home` (another home folder to read logs from).
-- `mods/agent-live/main.js`: the view. Uses `exec`, `panes`, `theme`, `settings`, `props`, `window` and the `layout.resize` command.
+- A column with id `agent-live-column`, last in the `sheet` row of a copy of the `main` layout. It holds the layout's own `panel` (Files and Changes, weight 2) above a block with id `agent-live` (weight 3), so both open cost the terminals no more width than one. Props of the block: `lang` (`en`, the default, or `id`) and `home` (another home folder to read logs from).
+- `mods/agent-live/main.js`: the view. Uses `exec`, `panes`, `theme`, `settings`, `layout`, `props`, `window` and the `layout.resize` command.
 - `mods/agent-live/code.js`: wrapping and coloring.
 - `mods/agent-live/collect.mjs`: run by Node with a cursor. It checks the logs every 350 ms and returns when something was added, or after 25 seconds. It reads `~/.claude/projects`, `~/.codex/sessions` and `~/.gemini/antigravity-cli/brain`, and writes no files.
 - Icons come from Herdr's own `icons/` folder.

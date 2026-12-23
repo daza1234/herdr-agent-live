@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.0 (2026-12-23): Roomier terminals
+
+- Agent Live now shares one column with Files and Changes, so your terminals stay wide.
+- Folds to a single line below Files or Changes, or to a thin strip on its own.
+- English by default. Use --lang id for Indonesian.
+- The installer upgrades layouts made by 1.0.0.
+
 ## 1.0.0
 
 - Live panel for Claude Code, Codex and Antigravity: files, edits and commands typed out as they arrive.

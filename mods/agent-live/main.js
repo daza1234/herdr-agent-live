@@ -1,18 +1,20 @@
 // Agent Live: what Claude Code, Codex and Antigravity are writing, typed out as it arrives.
 // collect.mjs waits for new entries in the agents' own session logs; nothing is stored.
-// Layout block props: lang ("en" or "id"), home (another home folder to read logs from).
+// It shares one column with Files and Changes, so it takes no extra width while they are open.
+// Layout block props: lang ("en", the default, or "id"), home (another home folder to read logs from).
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { appHome, checking, exec, panes, props, run, settings, theme, window as appWindow } from "herdr";
+import { appHome, checking, exec, layout, panes, props, run, settings, theme, window as appWindow } from "herdr";
 import { layoutRows, rowsShown, tokens } from "./code.js";
 
 const MOD = "agent-live"; // also the id of the layout block
+const COLUMN = "agent-live-column"; // the column around Files, Changes and this block
 const AGENTS = {
   claude: { name: "Claude", icon: "icons/claude.svg", app: /claude/i },
   codex: { name: "Codex", icon: "icons/codex.svg", app: /codex/i },
   agy: { name: "Antigravity", icon: "icons/antigravity.svg", app: /antigravity|agy/i },
 };
-const RAIL = 36, WIDTH = 360, MIN_OPEN = 240;
+const RAIL = 36, STRIP = 32, WIDTH = 360, MIN_OPEN = 240;
 const TICK = 100; // ms between redraws, only while something is being typed
 const QUIET = 3 * 60e3; // folds after this long without activity
 const FORGET = 15 * 60e3; // a session leaves the tabs after this long
@@ -38,11 +40,8 @@ const load = (key, or) => { try { return JSON.parse(localStorage.getItem(key)) ?
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { } };
 const visible = () => appWindow()?.visible !== false;
 
-function strings() {
-  let tag = own().lang;
-  try { tag ??= Intl.DateTimeFormat().resolvedOptions().locale; } catch { }
-  return STRINGS[String(tag ?? "").slice(0, 2).toLowerCase()] ?? STRINGS.en;
-}
+const strings = () => STRINGS[own().lang] ?? STRINGS.en;
+const find = (n, id) => (n?.id === id ? n : (n?.children ?? []).map((c) => find(c, id)).find(Boolean));
 
 export default class AgentLive extends View {
   init(_props, cx) {
@@ -51,11 +50,13 @@ export default class AgentLive extends View {
     this.size = { width: WIDTH, height: 600 };
     this.openWidth = load("width", WIDTH);
     this.closed = load("closed", false); // folded by hand: stays folded
+    this.folded = true; // opens with the first activity
     this.last = 0;
     this.typing = false;
     this.failed = false;
     if (checking()) return;
     cx.timer.every(5000, (cx) => this.tidy(cx));
+    cx.timer.every(300, () => this.fit());
     cx.spawn((cx) => this.follow(cx));
   }
 
@@ -99,7 +100,7 @@ export default class AgentLive extends View {
       while (s.items.length > KEEP) { s.items.shift(); s.at = Math.max(0, s.at - 1); }
     }
     if (fresh) {
-      if (!this.closed) this.resize(this.openWidth);
+      if (!this.closed) this.fold(false);
       this.type(cx);
     }
     cx.notify();
@@ -131,7 +132,7 @@ export default class AgentLive extends View {
             }
           }
           if (!busy) break;
-          if (visible() && !this.isRail()) cx.notify();
+          if (visible() && !this.folded) cx.notify();
           await cx.sleep(TICK);
         }
       } finally { this.typing = false; }
@@ -143,7 +144,7 @@ export default class AgentLive extends View {
     const now = Date.now();
     let changed = false;
     for (const [key, s] of this.sessions) if (now - s.last > FORGET && this.pinned !== key) { this.sessions.delete(key); changed = true; }
-    if (!this.isRail() && !this.typing && !this.closed && !this.pinned && now - this.last > QUIET && ![...this.sessions.values()].some((s) => this.working(s))) this.resize(RAIL);
+    if (!this.folded && !this.typing && !this.closed && !this.pinned && now - this.last > QUIET && ![...this.sessions.values()].some((s) => this.working(s))) { this.fold(true); changed = true; }
     if (changed) cx.notify();
   }
 
@@ -153,15 +154,23 @@ export default class AgentLive extends View {
 
   // ---------- Size
   isRail() { return this.size.width < MIN_OPEN / 2; }
-  resize(px) {
-    if (checking() || Math.abs(this.size.width - px) < 2) return;
-    run("layout.resize", { id: MOD, px });
+  fold(on) { this.folded = on; this.fit(); }
+  // Folded beside Files or Changes it is a line below them; folded alone, a thin strip at the edge.
+  fit() {
+    if (checking()) return;
+    const root = layout(), column = find(root, COLUMN), panel = find(column, "panel");
+    const shared = !!panel && !panel.hidden;
+    const state = `${this.folded} ${shared} ${!!column}`;
+    if (state === this.fitted) return;
+    this.fitted = state;
+    run("layout.resize", { id: column ? COLUMN : MOD, px: this.folded && !shared ? RAIL : this.openWidth });
+    if (column) run("layout.resize", this.folded && shared ? { id: MOD, px: STRIP } : { id: MOD, weight: 3 });
   }
   toggle(cx) {
-    this.closed = !this.isRail();
+    this.closed = !this.folded;
     save("closed", this.closed);
     if (!this.closed) this.last = Date.now();
-    this.resize(this.closed ? RAIL : this.openWidth);
+    this.fold(this.closed);
     cx.notify();
   }
 
@@ -195,7 +204,8 @@ export default class AgentLive extends View {
     const s = this.current();
     const head = h_flex().h(32).flex_none().px(12).gap(8).items_center()
       .child(dot(active)).child(div().font_semibold().child(L.title)).child(div().flex_1())
-      .child(div().id(`${MOD}-fold`).px(6).py(2).rounded(5).text_color(t.muted).cursor_pointer().hover((h) => h.bg(t.hover)).on_click((_e, cx) => this.toggle(cx)).child(L.fold));
+      .child(div().id(`${MOD}-fold`).px(6).py(2).rounded(5).text_color(t.muted).cursor_pointer().hover((h) => h.bg(t.hover)).on_click((_e, cx) => this.toggle(cx)).child(this.folded ? L.open : L.fold));
+    if (this.folded) return root.child(head);
     if (!s) {
       return root.child(head).child(v_flex().flex_1().items_center().justify_center().gap(6).px(24)
         .child(div().text_color(t.muted).child(this.failed ? L.fail : L.empty))
@@ -223,7 +233,7 @@ export default class AgentLive extends View {
       .children(s.back == null ? [] : [div().id(`${MOD}-follow`).flex_none().text_color(t.accent).cursor_pointer().on_click((_e, cx) => { s.back = null; s.scroll = 0; this.type(cx); cx.notify(); }).child(L.follow)]);
 
     // Recent activities, newest first. Click one to read it again.
-    const recent = s.items.slice(0, s.at + 1).map((it, i) => ({ it, i })).reverse().slice(0, 6);
+    const recent = s.items.slice(0, s.at + 1).map((it, i) => ({ it, i })).reverse().slice(0, this.size.height < 420 ? 2 : this.size.height < 560 ? 3 : 6);
     const feed = v_flex().flex_none().py(5).border_t(1).border_color(t.border).children(recent.map(({ it, i }) =>
       h_flex().id(`${MOD}-act-${i}`).px(12).h(21).gap(8).items_center().cursor_pointer().when(i === index, (e) => e.bg(t.selected)).hover((h) => h.bg(t.hover))
         .on_click((_e, cx) => { s.back = i === s.at ? null : i; s.scroll = 0; if (s.back == null) this.type(cx); cx.notify(); })
