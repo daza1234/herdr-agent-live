@@ -1,0 +1,11 @@
+{
+  "name": "herdr-agent-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Herdr mod: watch Claude Code, Codex and Antigravity write code, live, in a side panel",
+  "type": "module",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/daza1234/herdr-agent-live.git" },
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test" }
+}
