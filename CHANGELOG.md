@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.2 (2026-12-23): Works beside Android Live
+
+- The shared column stays open while the Android Live panel is open.
+
 ## v1.1.1 (2026-12-23): Ready to share
 
 - Removed internal notes from the repository.

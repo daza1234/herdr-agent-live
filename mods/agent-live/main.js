@@ -4,7 +4,7 @@
 // Layout block props: lang ("en", the default, or "id"), home (another home folder to read logs from).
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { appHome, checking, exec, layout, panes, props, run, settings, theme, window as appWindow } from "herdr";
+import { appHome, checking, exec, layout, panes, props, run, settings, shared as shareValue, theme, window as appWindow } from "herdr";
 import { layoutRows, rowsShown, tokens } from "./code.js";
 
 const MOD = "agent-live"; // also the id of the layout block
@@ -159,7 +159,8 @@ export default class AgentLive extends View {
   fit() {
     if (checking()) return;
     const root = layout(), column = find(root, COLUMN), panel = find(column, "panel");
-    const shared = !!panel && !panel.hidden;
+    // Android Live, when it is in this column too, says whether it is open.
+    const shared = (!!panel && !panel.hidden) || (!!find(column, "android-live") && shareValue("android-live.open") === true);
     const state = `${this.folded} ${shared} ${!!column}`;
     if (state === this.fitted) return;
     this.fitted = state;
