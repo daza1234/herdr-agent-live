@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.1 (2026-12-23): Ready to share
+
+- Removed internal notes from the repository.
+
 ## v1.1.0 (2026-12-23): Roomier terminals
 
 - Agent Live now shares one column with Files and Changes, so your terminals stay wide.
